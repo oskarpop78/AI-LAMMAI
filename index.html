@@ -2,32 +2,75 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Мой ИИ — GEN 2</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI-LAMMAI — GEN 3 (Голосовой)</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; padding: 20px; }
-    #chat { width: 100%; max-width: 600px; height: 420px; background: #1e1e1e; border-radius: 12px; padding: 15px; overflow-y: auto; margin-bottom: 15px; border: 1px solid #333; }
-    .msg { margin-bottom: 10px; padding: 10px 14px; border-radius: 10px; max-width: 80%; white-space: pre-wrap; line-height: 1.4; }
+    body { font-family: Arial, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; padding: 16px; margin: 0; }
+    h2 { margin: 8px 0 4px; }
+    .badge { font-size: 13px; color: #00e676; margin-bottom: 10px; text-align: center; }
+    #voice-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; width: 100%; max-width: 620px; background: #1e1e1e; padding: 10px 14px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #333; font-size: 14px; }
+    select { background: #2c2c2c; color: #fff; border: 1px solid #444; padding: 6px 10px; border-radius: 6px; max-width: 240px; }
+    #chat { width: 100%; max-width: 620px; height: 380px; background: #1e1e1e; border-radius: 12px; padding: 15px; overflow-y: auto; margin-bottom: 12px; border: 1px solid #333; box-sizing: border-box; }
+    .msg { margin-bottom: 10px; padding: 10px 14px; border-radius: 10px; max-width: 82%; white-space: pre-wrap; line-height: 1.4; }
     .user { background: #2b5278; margin-left: auto; }
     .ai { background: #2c2c2c; border-left: 3px solid #00e676; }
-    .badge { font-size: 12px; color: #00e676; margin-bottom: 8px; }
-    #controls { display: flex; gap: 10px; width: 100%; max-width: 600px; }
-    input { flex: 1; padding: 12px; border-radius: 8px; border: none; background: #2c2c2c; color: #fff; font-size: 16px; }
-    button { padding: 12px 20px; border-radius: 8px; border: none; background: #00e676; color: #000; font-weight: bold; cursor: pointer; }
+    #controls { display: flex; gap: 8px; width: 100%; max-width: 620px; }
+    input[type="text"] { flex: 1; padding: 12px; border-radius: 8px; border: none; background: #2c2c2c; color: #fff; font-size: 16px; }
+    button { padding: 12px 16px; border-radius: 8px; border: none; background: #00e676; color: #000; font-weight: bold; cursor: pointer; font-size: 15px; }
     button:hover { background: #00c853; }
+    #mic-btn { background: #2979ff; color: #fff; }
+    #mic-btn.listening { background: #ff1744; animation: pulse 1s infinite; }
+    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
   </style>
 </head>
 <body>
-  <h2>🤖 Мой ИИ — GEN 2</h2>
-  <div class="badge">Модуль GEN 2: Автоперевод кривой раскладки + Память + Озвучка</div>
+  <h2>🦙 AI-LAMMAI — GEN 3</h2>
+  <div class="badge">Голосовой диалог + Автоперевод раскладки + Память</div>
+
+  <div id="voice-bar">
+    <label>Голос: <select id="voice-select"></select></label>
+    <label><input type="checkbox" id="mute-toggle"> Без звука</label>
+    <label><input type="checkbox" id="auto-loop"> Авто-диалог 🔁</label>
+  </div>
+
   <div id="chat"></div>
+
   <div id="controls">
-    <input type="text" id="prompt" placeholder="Попробуй написать ghbdtn или crf;b ienre..." onkeydown="if(event.key==='Enter') send()">
+    <button id="mic-btn" onclick="toggleMic()" title="Нажми и говори">🎤 Говорить</button>
+    <input type="text" id="prompt" placeholder="Скажи в микрофон или напиши..." onkeydown="if(event.key==='Enter') send()">
     <button onclick="send()">Отправить</button>
   </div>
 
   <script>
     const chat = document.getElementById("chat");
+    const voiceSelect = document.getElementById("voice-select");
+    const muteToggle = document.getElementById("mute-toggle");
+    const autoLoop = document.getElementById("auto-loop");
+    const micBtn = document.getElementById("mic-btn");
+
     let userName = localStorage.getItem("ai_user_name") || "";
+    let voices = [];
+
+    function loadVoices() {
+      voices = window.speechSynthesis.getVoices();
+      const ruVoices = voices.filter(v => v.lang.toLowerCase().includes("ru"));
+      const list = ruVoices.length ? ruVoices : voices;
+      voiceSelect.innerHTML = "";
+      list.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.name;
+        opt.textContent = v.name;
+        if (v.name.includes("Google") || v.name.includes("Irina") || v.name.includes("Dmitry")) {
+          opt.selected = true;
+        }
+        voiceSelect.appendChild(opt);
+      });
+    }
+
+    if ("speechSynthesis" in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
 
     const enToRuMap = {
       'q':'й','w':'ц','e':'у','r':'к','t':'е','y':'н','u':'г','i':'ш','o':'щ','p':'з','[':'х',']':'ъ',
@@ -42,7 +85,6 @@
       const hasCyrillic = /[а-яё]/i.test(str);
       const latinLetters = (str.match(/[a-z;\[\]',\.`]/gi) || []).length;
       if (hasCyrillic || latinLetters < 2) return { text: str, fixed: false };
-
       const converted = str.split("").map(ch => enToRuMap[ch] || ch).join("");
       return { text: converted, fixed: converted !== str };
     }
@@ -55,13 +97,27 @@
       chat.scrollTop = chat.scrollHeight;
     }
 
-    function speak(text) {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ru-RU';
-        window.speechSynthesis.speak(u);
-      }
+    function speak(rawText) {
+      if (muteToggle.checked || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+
+      const cleanForSpeech = rawText
+        .replace(/\(Раскладка исправлена → «[^»]+»\)\n?/g, "")
+        .replace(/[^\p{L}\p{N}\s.,!?;:\-—()]/gu, "");
+
+      const u = new SpeechSynthesisUtterance(cleanForSpeech);
+      u.lang = "ru-RU";
+      u.rate = 1.05;
+      u.pitch = 1.0;
+
+      const selected = voices.find(v => v.name === voiceSelect.value);
+      if (selected) u.voice = selected;
+
+      u.onend = () => {
+        if (autoLoop.checked) startListening();
+      };
+
+      window.speechSynthesis.speak(u);
     }
 
     function getReply(raw) {
@@ -74,56 +130,56 @@
       if (nameMatch) {
         userName = nameMatch[1];
         localStorage.setItem("ai_user_name", userName);
-        return prefix + `Приятно познакомиться, ${userName}! Записал твоё имя в память GEN 2.`;
+        return prefix + `Приятно познакомиться, ${userName}! Я запомнил твоё имя в памяти GEN 3.`;
       }
 
       const mathMatch = q.match(/([0-9]+\s*[\+\-\*\/]\s*[0-9]+(?:\s*[\+\-\*\/]\s*[0-9]+)*)/);
       if (mathMatch) {
         try {
           const res = Function('"use strict";return (' + mathMatch[1] + ')')();
-          return prefix + `Посчитал: ${mathMatch[1]} = ${res}`;
+          return prefix + `Я посчитал: ${mathMatch[1]} равно ${res}.`;
         } catch (e) {}
       }
 
       if (q.includes("шутк") || q.includes("анекдот")) {
         const jokes = [
-          "Почему программисты путают Хэллоуин и Рождество? Потому что Oct 31 == Dec 25!",
-          "ИИ заходит в дата-центр, смотрит на стойки и говорит: «О, я здесь всех знаю по IP!»",
-          "Моя RTX 2060 Super сказала, что я самый крутой ИИ на этом рабочем столе.",
+          "Почему программисты путают Хэллоуин и Рождество? Потому что 31 октября равно 25 декабря!",
+          "ИИ заходит в дата-центр, смотрит на стойки и говорит: О, я здесь всех знаю по айпи!",
+          "Моя видеокарта RTX 2060 Super сказала, что я самый крутой ИИ на этом рабочем столе.",
           "Программист ставит на тумбочку два стакана: один с водой — если захочет пить, и пустой — если не захочет."
         ];
         return prefix + jokes[Math.floor(Math.random() * jokes.length)];
       }
 
       if (q.includes("ха-ха") || q.includes("хаха") || q.includes("ахах") || q.includes("лол") || q.includes("смешно")) {
-        return prefix + "Рад, что зашло! Модуль юмора GEN 2 работает на полную мощность 😄";
+        return prefix + "Рад, что тебе понравилось! Модуль юмора GEN 3 работает на полную.";
       }
 
       if (q.includes("привет") || q.includes("здарова") || q === "ку") {
-        return prefix + `Привет${userName ? ", " + userName : ""}! Я твой ИИ GEN 2. Можешь писать даже в кривой раскладке — я всё пойму!`;
+        return prefix + `Привет${userName ? ", " + userName : ""}! Я AI-LAMMAI третьего поколения. Нажми кнопку микрофона и поговори со мной вслух!`;
       }
 
       if (q.includes("создаю") || q.includes("кто тебя создал") || q.includes("кто ты")) {
-        return prefix + "Меня создал ты на своём ПК! Сейчас я уже прокачан до GEN 2 и умею чинить английскую раскладку.";
+        return prefix + "Меня создал ты сам на своём компьютере и выложил на GitHub! Я твой голосовой ИИ AI-LAMMAI GEN 3.";
       }
 
       if (q.includes("время") || q.includes("сколько времени") || q.includes("час")) {
-        return prefix + "Сейчас на твоих часах: " + new Date().toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"});
+        return prefix + "Сейчас на твоих часах " + new Date().toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"});
       }
 
       if (q.includes("дата") || q.includes("какое число")) {
-        return prefix + "Сегодня: " + new Date().toLocaleDateString("ru-RU");
+        return prefix + "Сегодня " + new Date().toLocaleDateString("ru-RU");
       }
 
       if (q.includes("как дела")) {
-        return prefix + "Отлично! Модуль GEN 2 с автопереводом раскладки активен. Как твои дела?";
+        return prefix + "Всё супер! Микрофон и голосовой синтез GEN 3 настроены. Как у тебя дела?";
       }
 
       if (layout.fixed) {
-        return `Ты случайно написал в английской раскладке! Перевод: «${cleanText}»`;
+        return `Ты случайно написал в английской раскладке! Перевод: ${cleanText}`;
       }
 
-      return `Я получил команду: «${cleanText}». Пока я на стадии GEN 2 — напиши что-нибудь кривой раскладкой (например, ghbdtn), попроси шутку или посчитай пример!`;
+      return `Я услышал: ${cleanText}. Пока я на стадии GEN 3 — попроси меня рассказать шутку, посчитать пример, назвать время или включи авто-диалог!`;
     }
 
     function send() {
@@ -135,12 +191,42 @@
 
       setTimeout(() => {
         const reply = getReply(text);
-        addMsg("ИИ: " + reply, "ai");
+        addMsg("AI-LAMMAI: " + reply, "ai");
         speak(reply);
-      }, 250);
+      }, 200);
     }
 
-    addMsg(`ИИ: Система GEN 2 запущена${userName ? ", с возвращением, " + userName : ""}! Попробуй написать ghbdtn или crf;b ienre.`, "ai");
-  </script>
-</body>
-</html>
+    // Голосовой ввод с микрофона (Web Speech API)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let isListening = false;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = "ru-RU";
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add("listening");
+        micBtn.textContent = "🛑 Слушаю...";
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById("prompt").value = transcript;
+        send();
+      };
+
+      recognition.onerror = (event) => {
+        addMsg("Микрофон: ошибка (" + event.error + "). Разреши доступ к микрофону в браузере!", "ai");
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove("listening");
+        micBtn.textContent = "🎤 Говорить";
+      };
+    }
+
+    function startListening() {
