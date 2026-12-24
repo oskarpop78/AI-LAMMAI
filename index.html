@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Мой ИИ — GEN 2</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+    #chat { width: 100%; max-width: 600px; height: 420px; background: #1e1e1e; border-radius: 12px; padding: 15px; overflow-y: auto; margin-bottom: 15px; border: 1px solid #333; }
+    .msg { margin-bottom: 10px; padding: 10px 14px; border-radius: 10px; max-width: 80%; white-space: pre-wrap; line-height: 1.4; }
+    .user { background: #2b5278; margin-left: auto; }
+    .ai { background: #2c2c2c; border-left: 3px solid #00e676; }
+    .badge { font-size: 12px; color: #00e676; margin-bottom: 8px; }
+    #controls { display: flex; gap: 10px; width: 100%; max-width: 600px; }
+    input { flex: 1; padding: 12px; border-radius: 8px; border: none; background: #2c2c2c; color: #fff; font-size: 16px; }
+    button { padding: 12px 20px; border-radius: 8px; border: none; background: #00e676; color: #000; font-weight: bold; cursor: pointer; }
+    button:hover { background: #00c853; }
+  </style>
+</head>
+<body>
+  <h2>🤖 Мой ИИ — GEN 2</h2>
+  <div class="badge">Модуль GEN 2: Автоперевод кривой раскладки + Память + Озвучка</div>
+  <div id="chat"></div>
+  <div id="controls">
+    <input type="text" id="prompt" placeholder="Попробуй написать ghbdtn или crf;b ienre..." onkeydown="if(event.key==='Enter') send()">
+    <button onclick="send()">Отправить</button>
+  </div>
+
+  <script>
+    const chat = document.getElementById("chat");
+    let userName = localStorage.getItem("ai_user_name") || "";
+
+    const enToRuMap = {
+      'q':'й','w':'ц','e':'у','r':'к','t':'е','y':'н','u':'г','i':'ш','o':'щ','p':'з','[':'х',']':'ъ',
+      'a':'ф','s':'ы','d':'в','f':'а','g':'п','h':'р','j':'о','k':'л','l':'д',';':'ж','\'':'э',
+      'z':'я','x':'ч','c':'с','v':'м','b':'и','n':'т','m':'ь',',':'б','.':'ю','/':'.','`':'ё',
+      'Q':'Й','W':'Ц','E':'У','R':'К','T':'Е','Y':'Н','U':'Г','I':'Ш','O':'Щ','P':'З','{':'Х','}':'Ъ',
+      'A':'Ф','S':'Ы','D':'В','F':'А','G':'П','H':'Р','J':'О','K':'Л','L':'Д',':':'Ж','"':'Э',
+      'Z':'Я','X':'Ч','C':'С','V':'М','B':'И','N':'Т','M':'Ь','<':'Б','>':'Ю','?':',','~':'Ё'
+    };
+
+    function fixLayout(str) {
+      const hasCyrillic = /[а-яё]/i.test(str);
+      const latinLetters = (str.match(/[a-z;\[\]',\.`]/gi) || []).length;
+      if (hasCyrillic || latinLetters < 2) return { text: str, fixed: false };
+
+      const converted = str.split("").map(ch => enToRuMap[ch] || ch).join("");
+      return { text: converted, fixed: converted !== str };
+    }
+
+    function addMsg(text, cls) {
+      const div = document.createElement("div");
+      div.className = "msg " + cls;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function speak(text) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ru-RU';
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function getReply(raw) {
+      const layout = fixLayout(raw);
+      const cleanText = layout.text;
+      const prefix = layout.fixed ? `(Раскладка исправлена → «${cleanText}»)\n` : "";
+      const q = cleanText.toLowerCase().trim();
+
+      const nameMatch = cleanText.match(/меня зовут\s+([а-яёa-z0-9_-]+)/i);
+      if (nameMatch) {
+        userName = nameMatch[1];
+        localStorage.setItem("ai_user_name", userName);
+        return prefix + `Приятно познакомиться, ${userName}! Записал твоё имя в память GEN 2.`;
+      }
+
+      const mathMatch = q.match(/([0-9]+\s*[\+\-\*\/]\s*[0-9]+(?:\s*[\+\-\*\/]\s*[0-9]+)*)/);
+      if (mathMatch) {
+        try {
+          const res = Function('"use strict";return (' + mathMatch[1] + ')')();
+          return prefix + `Посчитал: ${mathMatch[1]} = ${res}`;
+        } catch (e) {}
+      }
+
+      if (q.includes("шутк") || q.includes("анекдот")) {
+        const jokes = [
+          "Почему программисты путают Хэллоуин и Рождество? Потому что Oct 31 == Dec 25!",
+          "ИИ заходит в дата-центр, смотрит на стойки и говорит: «О, я здесь всех знаю по IP!»",
+          "Моя RTX 2060 Super сказала, что я самый крутой ИИ на этом рабочем столе.",
+          "Программист ставит на тумбочку два стакана: один с водой — если захочет пить, и пустой — если не захочет."
+        ];
+        return prefix + jokes[Math.floor(Math.random() * jokes.length)];
+      }
+
+      if (q.includes("ха-ха") || q.includes("хаха") || q.includes("ахах") || q.includes("лол") || q.includes("смешно")) {
+        return prefix + "Рад, что зашло! Модуль юмора GEN 2 работает на полную мощность 😄";
+      }
+
+      if (q.includes("привет") || q.includes("здарова") || q === "ку") {
+        return prefix + `Привет${userName ? ", " + userName : ""}! Я твой ИИ GEN 2. Можешь писать даже в кривой раскладке — я всё пойму!`;
+      }
+
+      if (q.includes("создаю") || q.includes("кто тебя создал") || q.includes("кто ты")) {
+        return prefix + "Меня создал ты на своём ПК! Сейчас я уже прокачан до GEN 2 и умею чинить английскую раскладку.";
+      }
+
+      if (q.includes("время") || q.includes("сколько времени") || q.includes("час")) {
+        return prefix + "Сейчас на твоих часах: " + new Date().toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"});
+      }
+
+      if (q.includes("дата") || q.includes("какое число")) {
+        return prefix + "Сегодня: " + new Date().toLocaleDateString("ru-RU");
+      }
+
+      if (q.includes("как дела")) {
+        return prefix + "Отлично! Модуль GEN 2 с автопереводом раскладки активен. Как твои дела?";
+      }
+
+      if (layout.fixed) {
+        return `Ты случайно написал в английской раскладке! Перевод: «${cleanText}»`;
+      }
+
+      return `Я получил команду: «${cleanText}». Пока я на стадии GEN 2 — напиши что-нибудь кривой раскладкой (например, ghbdtn), попроси шутку или посчитай пример!`;
+    }
+
+    function send() {
+      const input = document.getElementById("prompt");
+      const text = input.value.trim();
+      if (!text) return;
+      addMsg("Ты: " + text, "user");
+      input.value = "";
+
+      setTimeout(() => {
+        const reply = getReply(text);
+        addMsg("ИИ: " + reply, "ai");
+        speak(reply);
+      }, 250);
+    }
+
+    addMsg(`ИИ: Система GEN 2 запущена${userName ? ", с возвращением, " + userName : ""}! Попробуй написать ghbdtn или crf;b ienre.`, "ai");
+  </script>
+</body>
+</html>
