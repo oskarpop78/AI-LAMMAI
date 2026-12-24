@@ -19,8 +19,7 @@
     button { padding: 12px 16px; border-radius: 8px; border: none; background: #00e676; color: #000; font-weight: bold; cursor: pointer; font-size: 15px; }
     button:hover { background: #00c853; }
     #mic-btn { background: #2979ff; color: #fff; }
-    #mic-btn.listening { background: #ff1744; animation: pulse 1s infinite; }
-    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+    #mic-btn.listening { background: #ff1744; }
   </style>
 </head>
 <body>
@@ -36,9 +35,9 @@
   <div id="chat"></div>
 
   <div id="controls">
-    <button id="mic-btn" onclick="toggleMic()" title="Нажми и говори">🎤 Говорить</button>
+    <button id="mic-btn" type="button" onclick="toggleMic()">🎤 Говорить</button>
     <input type="text" id="prompt" placeholder="Скажи в микрофон или напиши..." onkeydown="if(event.key==='Enter') send()">
-    <button onclick="send()">Отправить</button>
+    <button type="button" onclick="send()">Отправить</button>
   </div>
 
   <script>
@@ -52,6 +51,7 @@
     let voices = [];
 
     function loadVoices() {
+      if (!("speechSynthesis" in window)) return;
       voices = window.speechSynthesis.getVoices();
       const ruVoices = voices.filter(v => v.lang.toLowerCase().includes("ru"));
       const list = ruVoices.length ? ruVoices : voices;
@@ -196,7 +196,6 @@
       }, 200);
     }
 
-    // Голосовой ввод с микрофона (Web Speech API)
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let recognition = null;
     let isListening = false;
@@ -230,3 +229,5 @@
     }
 
     function startListening() {
+      if (!recognition) {
+        addMsg("Твой браузер не поддерживает голосовой ввод. Открой сайт в Google Chrome или Edge!", "ai");
